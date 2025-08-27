@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
-import { usePlants } from './usePlants';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from './useAuth';
+import { useToast } from './use-toast';
 
 export interface CalendarTask {
   id: string;
@@ -14,84 +16,164 @@ export interface CalendarTask {
   daysOverdue?: number;
 }
 
+interface PlantEvent {
+  id: string;
+  plant_id: string;
+  event_type: string;
+  scheduled_date: string;
+  status: string;
+  notes?: string;
+  created_at: string;
+  completed_at?: string;
+  plants: {
+    name: string;
+  };
+}
+
 export const useCalendarData = () => {
-  const { plants } = usePlants();
+  const { user } = useAuth();
+  const { toast } = useToast();
   const [tasks, setTasks] = useState<CalendarTask[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    generateTasksFromPlants();
-  }, [plants]);
+  // Fetch events from plant_events table
+  const fetchEvents = useCallback(async () => {
+    if (!user) {
+      setTasks([]);
+      setLoading(false);
+      return;
+    }
 
-  const generateTasksFromPlants = useCallback(() => {
-    const generatedTasks: CalendarTask[] = [];
-    const today = new Date();
+    try {
+      setLoading(true);
+      
+      // Get current date and 3 months ahead for performance
+      const startDate = new Date();
+      startDate.setDate(startDate.getDate() - 7); // Include past week for overdue tasks
+      const endDate = new Date();
+      endDate.setMonth(endDate.getMonth() + 3);
 
-    plants.forEach((plant) => {
-      // Tâches d'arrosage
-      if (plant.next_watering) {
-        const wateringDate = new Date(plant.next_watering);
-        const daysUntil = Math.ceil((wateringDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-        
-        generatedTasks.push({
-          id: `watering-${plant.id}`,
-          plant: plant.name,
-          plantId: plant.id,
-          action: 'Arrosage',
-          date: wateringDate,
-          time: '09:00',
-          type: 'watering',
-          priority: daysUntil < 0 ? 'high' : daysUntil <= 1 ? 'medium' : 'low',
-          completed: false,
-          daysOverdue: daysUntil < 0 ? Math.abs(daysUntil) : undefined
-        });
+      const { data: events, error } = await supabase
+        .from('plant_events')
+        .select(`
+          id,
+          plant_id,
+          event_type,
+          scheduled_date,
+          status,
+          notes,
+          created_at,
+          completed_at,
+          plants:plants!plant_id (
+            name
+          )
+        `)
+        .eq('user_id', user.id)
+        .gte('scheduled_date', startDate.toISOString().split('T')[0])
+        .lte('scheduled_date', endDate.toISOString().split('T')[0])
+        .in('status', ['pending', 'overdue'])
+        .order('scheduled_date', { ascending: true });
+
+      if (error) {
+        throw error;
       }
 
-      // Tâches de fertilisation
-      if (plant.next_fertilizing) {
-        const fertilizingDate = new Date(plant.next_fertilizing);
-        const daysUntil = Math.ceil((fertilizingDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      // Transform events to tasks
+      const transformedTasks: CalendarTask[] = (events as PlantEvent[]).map(event => {
+        const eventDate = new Date(event.scheduled_date);
+        const today = new Date();
+        const daysUntil = Math.ceil((eventDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
         
-        generatedTasks.push({
-          id: `fertilizing-${plant.id}`,
-          plant: plant.name,
-          plantId: plant.id,
-          action: 'Fertilisation',
-          date: fertilizingDate,
-          time: '14:00',
-          type: 'fertilizing',
-          priority: daysUntil < 0 ? 'high' : daysUntil <= 2 ? 'medium' : 'low',
-          completed: false,
+        // Determine action text and time based on event type
+        let action = '';
+        let time = '09:00';
+        
+        switch (event.event_type) {
+          case 'watering':
+            action = 'Arrosage';
+            time = '09:00';
+            break;
+          case 'fertilizing':
+            action = 'Fertilisation';
+            time = '14:00';
+            break;
+          case 'repotting':
+            action = 'Rempotage';
+            time = '16:00';
+            break;
+          default:
+            action = event.event_type;
+            time = '12:00';
+        }
+
+        // Determine priority
+        let priority: 'high' | 'medium' | 'low' = 'low';
+        if (event.status === 'overdue' || daysUntil < 0) {
+          priority = 'high';
+        } else if (daysUntil <= 1) {
+          priority = 'medium';
+        }
+
+        return {
+          id: event.id,
+          plant: event.plants.name,
+          plantId: event.plant_id,
+          action,
+          date: eventDate,
+          time,
+          type: event.event_type as 'watering' | 'fertilizing' | 'repotting',
+          priority,
+          completed: event.status === 'completed',
           daysOverdue: daysUntil < 0 ? Math.abs(daysUntil) : undefined
-        });
+        };
+      });
+
+      setTasks(transformedTasks);
+    } catch (error: unknown) {
+      console.error('Error fetching plant events:', error);
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description: "Impossible de charger les événements du calendrier",
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [user, toast]);
+
+  // Mark task as completed using the complete_plant_event function
+  const markTaskCompleted = async (taskId: string, notes?: string): Promise<boolean> => {
+    if (!user) return false;
+
+    try {
+      const { error } = await supabase.rpc('complete_plant_event', {
+        p_event_id: taskId,
+        p_user_id: user.id,
+        p_notes: notes
+      });
+
+      if (error) {
+        throw error;
       }
 
-      // Tâches de rempotage
-      if (plant.next_repotting) {
-        const repottingDate = new Date(plant.next_repotting);
-        const daysUntil = Math.ceil((repottingDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-        
-        generatedTasks.push({
-          id: `repotting-${plant.id}`,
-          plant: plant.name,
-          plantId: plant.id,
-          action: 'Rempotage',
-          date: repottingDate,
-          time: '16:00',
-          type: 'repotting',
-          priority: daysUntil < 0 ? 'high' : daysUntil <= 7 ? 'medium' : 'low',
-          completed: false,
-          daysOverdue: daysUntil < 0 ? Math.abs(daysUntil) : undefined
-        });
-      }
-    });
+      // Refresh the events
+      await fetchEvents();
+      
+      toast({
+        title: "Tâche terminée",
+        description: "L'événement a été marqué comme terminé et le suivant a été programmé.",
+      });
 
-    setTasks(generatedTasks);
-  }, [plants]);
-
-  const markTaskCompleted = (taskId: string) => {
-    setTasks(prev => prev.map(task => 
-      task.id === taskId ? { ...task, completed: true } : task
-    ));
+      return true;
+    } catch (error: unknown) {
+      console.error('Error completing plant event:', error);
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description: "Impossible de marquer l'événement comme terminé",
+      });
+      return false;
+    }
   };
 
   const getTasksForDate = (date: Date) => {
@@ -119,12 +201,17 @@ export const useCalendarData = () => {
     ).sort((a, b) => a.date.getTime() - b.date.getTime());
   };
 
+  useEffect(() => {
+    fetchEvents();
+  }, [fetchEvents]);
+
   return {
     tasks,
+    loading,
     getTasksForDate,
     getOverdueTasks,
     getUpcomingTasks,
     markTaskCompleted,
-    refreshTasks: generateTasksFromPlants
+    refreshTasks: fetchEvents
   };
 };

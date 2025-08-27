@@ -243,11 +243,6 @@ export function ImprovedImageUpload({
         )}
       </Button>
       
-      {value && (
-        <p className="text-xs text-muted-foreground max-w-sm">
-          💾 Photo sauvegardée automatiquement - elle restera disponible même après déconnexion
-        </p>
-      )}
     </div>
   );
 }

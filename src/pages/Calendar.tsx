@@ -5,50 +5,24 @@ import { Badge } from "@/components/ui/badge";
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Grid3X3, List } from "lucide-react";
 import AppLayout from "@/components/layout/AppLayout";
 import { useCalendarData } from "@/hooks/useCalendarData";
-import { usePlants } from "@/hooks/usePlants";
 const Calendar = () => {
   const [viewMode, setViewMode] = useState<'month' | 'week' | 'day' | 'list'>('month');
   const [currentDate, setCurrentDate] = useState(new Date());
   const [completingTasks, setCompletingTasks] = useState<Set<string>>(new Set());
   
-  const { tasks, getTasksForDate, refreshTasks } = useCalendarData();
-  const { 
-    markPlantWateredToday, 
-    markPlantFertilizedToday, 
-    markPlantRepottedToday 
-  } = usePlants();
+  const { tasks, getTasksForDate, markTaskCompleted: completeTask, refreshTasks } = useCalendarData();
   
   // Fonction pour marquer une tâche comme terminée
   const markTaskCompleted = async (taskId: string) => {
-    // Extraire le type et l'ID de la plante du taskId
-    const [taskType, plantId] = taskId.split('-');
-    
     // Ajouter l'animation de completion
     setCompletingTasks(prev => new Set(prev).add(taskId));
     
     try {
-      let success = false;
-      
-      // Appeler la fonction appropriée selon le type de tâche
-      switch (taskType) {
-        case 'watering':
-          success = await markPlantWateredToday(plantId);
-          break;
-        case 'fertilizing':
-          success = await markPlantFertilizedToday(plantId);
-          break;
-        case 'repotting':
-          success = await markPlantRepottedToday(plantId);
-          break;
-        default:
-          console.error('Type de tâche inconnu:', taskType);
-          return;
-      }
+      const success = await completeTask(taskId);
       
       if (success) {
-        // Attendre un peu pour l'animation puis rafraîchir les données
+        // Attendre un peu pour l'animation puis retirer l'état
         setTimeout(() => {
-          refreshTasks();
           setCompletingTasks(prev => {
             const newSet = new Set(prev);
             newSet.delete(taskId);
