@@ -202,7 +202,7 @@ export function PlantCard({
                 className="flex-1 text-xs h-8 bg-gradient-to-r from-blue-50 to-blue-100 hover:from-blue-100 hover:to-blue-200 text-blue-700 border-blue-200 hover:border-blue-300 shadow-sm hover:shadow-md transition-all duration-200"
               >
                 <Droplets className="w-3 h-3 mr-1" />
-                💧 Arroser
+                Arroser
               </Button>
             )}
             
@@ -214,7 +214,7 @@ export function PlantCard({
                 className="flex-1 text-xs h-8 bg-gradient-to-r from-green-50 to-green-100 hover:from-green-100 hover:to-green-200 text-green-700 border-green-200 hover:border-green-300 shadow-sm hover:shadow-md transition-all duration-200"
               >
                 <Leaf className="w-3 h-3 mr-1" />
-                🌿 Fertiliser
+                Fertiliser
               </Button>
             )}
 
@@ -226,7 +226,7 @@ export function PlantCard({
                 className="flex-1 text-xs h-8 bg-gradient-to-r from-orange-50 to-orange-100 hover:from-orange-100 hover:to-orange-200 text-orange-700 border-orange-200 hover:border-orange-300 shadow-sm hover:shadow-md transition-all duration-200"
               >
                 <Calendar className="w-3 h-3 mr-1" />
-                🏺 Rempoter
+                Rempoter
               </Button>
             )}
 

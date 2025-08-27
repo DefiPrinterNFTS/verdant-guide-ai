@@ -16,6 +16,13 @@ export interface PlantData {
   last_watering?: string;
   last_fertilizing?: string;
   last_repotting?: string;
+  next_watering?: string;
+  next_fertilizing?: string;
+  next_repotting?: string;
+  // For API response compatibility
+  watering_frequency?: number;
+  fertilizing_frequency?: number;
+  repotting_frequency?: number;
 }
 
 async function callWebhook(payload: Record<string, unknown>) {
@@ -70,16 +77,54 @@ export function getTodayDate(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-export async function markWateredToday(userId: string, plantId: string) {
-  return updatePlant(userId, plantId, { last_watering: getTodayDate() });
+// Helper to calculate next date based on frequency
+function addDaysToDate(dateString: string, days: number): string {
+  const date = new Date(dateString);
+  date.setDate(date.getDate() + days);
+  return date.toISOString().slice(0, 10);
 }
 
-export async function markFertilizedToday(userId: string, plantId: string) {
-  return updatePlant(userId, plantId, { last_fertilizing: getTodayDate() });
+export async function markWateredToday(userId: string, plantId: string, wateringFrequency?: number) {
+  const today = getTodayDate();
+  const updateData: Partial<PlantData> = {
+    last_watering: today
+  };
+  
+  // Calculate next watering date if frequency is available
+  if (wateringFrequency) {
+    updateData.next_watering = addDaysToDate(today, wateringFrequency);
+  }
+  
+  return updatePlant(userId, plantId, updateData);
 }
 
-export async function markRepottedToday(userId: string, plantId: string) {
-  return updatePlant(userId, plantId, { last_repotting: getTodayDate() });
+export async function markFertilizedToday(userId: string, plantId: string, fertilizingFrequency?: number) {
+  const today = getTodayDate();
+  const updateData: Partial<PlantData> = {
+    last_fertilizing: today
+  };
+  
+  // Calculate next fertilizing date if frequency is available
+  if (fertilizingFrequency) {
+    updateData.next_fertilizing = addDaysToDate(today, fertilizingFrequency);
+  }
+  
+  return updatePlant(userId, plantId, updateData);
+}
+
+export async function markRepottedToday(userId: string, plantId: string, repottingFrequency?: number) {
+  const today = getTodayDate();
+  const updateData: Partial<PlantData> = {
+    last_repotting: today
+  };
+  
+  // Calculate next repotting date if frequency is available (convert months to days)
+  if (repottingFrequency) {
+    const daysUntilRepotting = repottingFrequency * 30; // Approximation: 1 mois = 30 jours
+    updateData.next_repotting = addDaysToDate(today, daysUntilRepotting);
+  }
+  
+  return updatePlant(userId, plantId, updateData);
 }
 
 // Helper to extract plant ID from webhook response

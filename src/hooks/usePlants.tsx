@@ -301,7 +301,9 @@ export const usePlants = () => {
     if (!user) return false;
     
     try {
-      await markWateredToday(user.id, plantId);
+      // Find the plant to get its watering frequency
+      const plant = plants.find(p => p.id === plantId);
+      await markWateredToday(user.id, plantId, plant?.watering_frequency);
       await fetchPlants(); // Refresh to get updated dates
       
       toast({
@@ -325,7 +327,9 @@ export const usePlants = () => {
     if (!user) return false;
     
     try {
-      await markFertilizedToday(user.id, plantId);
+      // Find the plant to get its fertilizing frequency
+      const plant = plants.find(p => p.id === plantId);
+      await markFertilizedToday(user.id, plantId, plant?.fertilizing_frequency);
       await fetchPlants(); // Refresh to get updated dates
       
       toast({
@@ -349,7 +353,9 @@ export const usePlants = () => {
     if (!user) return false;
     
     try {
-      await markRepottedToday(user.id, plantId);
+      // Find the plant to get its repotting frequency
+      const plant = plants.find(p => p.id === plantId);
+      await markRepottedToday(user.id, plantId, plant?.repotting_frequency);
       await fetchPlants(); // Refresh to get updated dates
       
       toast({

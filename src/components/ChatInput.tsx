@@ -77,9 +77,9 @@ export const ChatInput = ({ onSendMessage, onQuickAction, isLoading }: ChatInput
   };
 
   const quickActions = [
-    { type: 'water_plant', icon: Droplets, label: '💧 Arroser', color: 'text-blue-500' },
-    { type: 'fertilize_plant', icon: Scissors, label: '🌿 Fertiliser', color: 'text-green-500' },
-    { type: 'repot_plant', icon: Flower2, label: '🏺 Rempoter', color: 'text-orange-500' },
+    { type: 'water_plant', icon: Droplets, label: 'Arroser', color: 'text-blue-500' },
+    { type: 'fertilize_plant', icon: Scissors, label: 'Fertiliser', color: 'text-green-500' },
+    { type: 'repot_plant', icon: Flower2, label: 'Rempoter', color: 'text-orange-500' },
   ];
 
   const handleQuickActionClick = (actionType: string) => {

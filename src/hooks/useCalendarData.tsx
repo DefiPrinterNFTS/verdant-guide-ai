@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { usePlants } from './usePlants';
 
 export interface CalendarTask {
@@ -22,7 +22,7 @@ export const useCalendarData = () => {
     generateTasksFromPlants();
   }, [plants]);
 
-  const generateTasksFromPlants = () => {
+  const generateTasksFromPlants = useCallback(() => {
     const generatedTasks: CalendarTask[] = [];
     const today = new Date();
 
@@ -86,7 +86,7 @@ export const useCalendarData = () => {
     });
 
     setTasks(generatedTasks);
-  };
+  }, [plants]);
 
   const markTaskCompleted = (taskId: string) => {
     setTasks(prev => prev.map(task => 
